@@ -1,0 +1,25 @@
+# Python & uv
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.uv/
+
+# Secrets & environment
+.env
+.env.*
+!.env.example
+
+# Generated Qdrant DB & zip archive
+tenancy_qdrant.db/
+tenancy_qdrant.db.zip
+*.db-wal
+*.db-shm
+*.db-journal
+*.lock
+
+# OS & editor clutter
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/settings.json
