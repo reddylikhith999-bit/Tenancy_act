@@ -80,10 +80,20 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
+if "messages" not in st.session_state:
+    st.session_state.messages = []
+if "pending_query" not in st.session_state:
+    st.session_state.pending_query = None
+
 # Sidebar controls & sample queries
 with st.sidebar:
     st.markdown("### ⚙️ Retrieval Settings")
     top_k = st.slider("Passages to retrieve (top_k)", min_value=1, max_value=8, value=4)
+    if st.button("🧹 Clear chat", use_container_width=True):
+        st.session_state.messages = []
+        st.session_state.pending_query = None
+        st.rerun()
+
     st.divider()
     st.markdown("### 💡 Try a Prompt")
     samples = [
@@ -93,29 +103,52 @@ with st.sidebar:
         "Lease ended 3 months ago and tenant refuses to leave—rent due?",
         "What does Section 999 say about sub-letting balconies?",
     ]
-    for s in samples:
-        if st.button(f"▸ {s}", use_container_width=True):
-            st.session_state["query_input"] = s
+    for i, s in enumerate(samples):
+        if st.button(f"▸ {s}", key=f"sample_{i}", use_container_width=True):
+            st.session_state.pending_query = s
+            st.rerun()
 
-if "query_input" not in st.session_state:
-    st.session_state["query_input"] = "what is the tenancy act"
+def _render_passages(passages: list[str]) -> None:
+    for i, chunk in enumerate(passages, 1):
+        icon = "📌" if i == 1 else "📄"
+        with st.expander(f"{icon} Passage {i} — Retrieved Excerpt", expanded=(i == 1)):
+            st.markdown(f'<div class="passage-box">{chunk}</div>', unsafe_allow_html=True)
 
-query = st.text_input(
-    "💬 Ask a question about the tenancy document:",
-    key="query_input",
-    placeholder="e.g., Security deposit cap, Section 15 repairs, Rent Court appeals...",
+# Render chat history
+for msg in st.session_state.messages:
+    with st.chat_message(msg["role"]):
+        st.markdown(msg["content"])
+        if msg.get("passages"):
+            _render_passages(msg["passages"])
+
+# Single chat box (also accepts sidebar sample clicks)
+typed_query = st.chat_input(
+    "Ask about the tenancy document (e.g., security deposit cap, repairs, Rent Court)..."
 )
+query = typed_query or st.session_state.pop("pending_query", None)
 
-if query.strip():
-    with st.spinner("🔎 Retrieving grounded passages from Qdrant..."):
-        results = search_tenancy(query.strip(), top_k=top_k)
+if query and query.strip():
+    clean_query = query.strip()
+    st.session_state.messages.append({"role": "user", "content": clean_query})
+    with st.chat_message("user"):
+        st.markdown(clean_query)
 
-    if not results:
-        st.warning("⚠️ No matching passages found. Run `uv run python build.py` first.")
-    else:
-        st.caption(f"✅ Showing **{len(results)}** retrieved passage(s) for: *{query.strip()}*")
-        for i, chunk in enumerate(results, 1):
-            icon = "📌" if i == 1 else "📄"
-            with st.expander(f"{icon} Passage {i} — Retrieved Excerpt", expanded=(i == 1)):
-                st.markdown(f'<div class="passage-box">{chunk}</div>', unsafe_allow_html=True)
+    with st.chat_message("assistant"):
+        with st.spinner("🔎 Retrieving grounded passages from Qdrant..."):
+            results = search_tenancy(clean_query, top_k=top_k)
+
+        if not results:
+            reply = "⚠️ No matching passages found. Run `uv run python build.py` first."
+            st.markdown(reply)
+            st.session_state.messages.append(
+                {"role": "assistant", "content": reply, "passages": []}
+            )
+        else:
+            reply = f"✅ Showing **{len(results)}** retrieved passage(s) for: *{clean_query}*"
+            st.markdown(reply)
+            _render_passages(results)
+            st.session_state.messages.append(
+                {"role": "assistant", "content": reply, "passages": results}
+            )
+
 
