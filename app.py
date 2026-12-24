@@ -45,11 +45,18 @@ st.markdown(
             font-weight: 600;
             margin-bottom: 0.2rem;
         }
-        .passage-box {
+        .passage-card {
             padding: 0.85rem 1rem;
             border-left: 3px solid #60a5fa;
             border-radius: 8px;
-            background: rgba(255, 255, 255, 0.02);
+            background: rgba(255, 255, 255, 0.03);
+            margin-bottom: 0.75rem;
+        }
+        .passage-header {
+            font-weight: 600;
+            font-size: 0.9rem;
+            margin-bottom: 0.35rem;
+            color: #93c5fd;
         }
     </style>
     """,
@@ -108,11 +115,20 @@ with st.sidebar:
             st.session_state.pending_query = s
             st.rerun()
 
+
 def _render_passages(passages: list[str]) -> None:
     for i, chunk in enumerate(passages, 1):
         icon = "📌" if i == 1 else "📄"
-        with st.expander(f"{icon} Passage {i} — Retrieved Excerpt", expanded=(i == 1)):
-            st.markdown(f'<div class="passage-box">{chunk}</div>', unsafe_allow_html=True)
+        st.markdown(
+            f"""
+            <div class="passage-card">
+                <div class="passage-header">{icon} Passage {i} — Retrieved Excerpt</div>
+                <div>{chunk}</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
 
 # Render chat history
 for msg in st.session_state.messages:
@@ -150,5 +166,6 @@ if query and query.strip():
             st.session_state.messages.append(
                 {"role": "assistant", "content": reply, "passages": results}
             )
+
 
 
